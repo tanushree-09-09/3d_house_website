@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Residence at Bellary — Interactive 3D Architectural Walkthrough</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader">
+    <div class="loader-card">
+      <div class="loader-spinner"></div>
+      <h2 class="loader-title">Residence at Bellary</h2>
+      <p id="loader-status">Building 3D house from PLAN.dxf…</p>
+    </div>
+  </div>
+
+  <!-- Top Left Title Badge -->
+  <header class="hud-title">
+    <div class="brand-dot"></div>
+    <div>
+      <h1>Residence at Bellary</h1>
+      <p class="subtitle">52′ × 80′ Plot · Ground &amp; First Floor · Built from PLAN.dxf</p>
+    </div>
+  </header>
+
+  <!-- Top Right Quick Controls -->
+  <div class="hud-top-right">
+    <div class="segmented" role="group" aria-label="View Mode">
+      <button id="btn-orbit" class="seg-btn active" title="360° Exterior & Dollhouse View">360° View</button>
+      <button id="btn-walk" class="seg-btn" title="First-Person Walk-In Mode (WASD + Mouse Look)">Walk-In</button>
+      <button id="btn-tour" class="seg-btn tour-btn" title="Smooth Guided Auto Tour of Every Room">▶ Tour</button>
+    </div>
+    <div class="segmented" role="group" aria-label="Time of Day">
+      <button data-time="day" class="seg-btn time-btn active" title="Bright Daylight">Day</button>
+      <button data-time="sunset" class="seg-btn time-btn" title="Golden Hour">Sunset</button>
+      <button data-time="night" class="seg-btn time-btn" title="Warm Night Lights">Night</button>
+    </div>
+    <button id="btn-settings" class="icon-btn" title="Architectural Controls">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <!-- Collapsible Architectural Controls Panel -->
+  <aside id="controls-panel" class="panel">
+    <div class="panel-header">
+      <span>House Controls</span>
+      <button id="close-panel" class="mini-close">×</button>
+    </div>
+
+    <div class="ctrl-group">
+      <label class="ctrl-label">Floor Cutaway</label>
+      <div class="pill-grid cols-2">
+        <button data-floor="all" class="pill active">Full House</button>
+        <button data-floor="gf" class="pill">Ground Floor</button>
+        <button data-floor="ff" class="pill">First Floor</button>
+        <button data-floor="shell" class="pill">No Roof</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <label class="ctrl-label">Interactive Systems</label>
+      <div class="toggle-list">
+        <button id="tog-doors" class="toggle-row">
+          <span>Doors &amp; Main Gate</span>
+          <span class="badge" id="badge-doors">Open</span>
+        </button>
+        <button id="tog-sliding" class="toggle-row">
+          <span>Kitchen Sliding Pocket Door</span>
+          <span class="badge" id="badge-sliding">Open</span>
+        </button>
+        <button id="tog-lights" class="toggle-row">
+          <span>Warm Interior Lights</span>
+          <span class="badge on" id="badge-lights">On</span>
+        </button>
+        <button id="tog-fans" class="toggle-row">
+          <span>Ceiling Fans</span>
+          <span class="badge on" id="badge-fans">On</span>
+        </button>
+        <button id="tog-fountain" class="toggle-row">
+          <span>Fountain &amp; Pond Water</span>
+          <span class="badge on" id="badge-fountain">On</span>
+        </button>
+        <button id="tog-labels" class="toggle-row">
+          <span>Room Labels (3D)</span>
+          <span class="badge on" id="badge-labels">On</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <label class="ctrl-label">Walk Speed</label>
+      <input id="walk-speed" type="range" min="1.5" max="6" step="0.25" value="3.2" />
+    </div>
+
+    <div class="ctrl-hint">
+      <strong>Tip:</strong> In <em>Walk-In</em> mode, use <b>WASD / Arrows</b> to walk, <b>drag mouse</b> (or click for pointer lock) to look around, <b>Q/E</b> to adjust height, and <b>click doors or switchboards</b> to toggle them!
+    </div>
+  </aside>
+
+  <!-- Left Collapsible Room Navigator -->
+  <nav id="room-nav" class="room-nav">
+    <button id="room-nav-toggle" class="room-nav-toggle">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+      <span>Tour Rooms</span>
+      <span id="current-room-pill">Exterior</span>
+    </button>
+    <div id="room-list" class="room-list collapsed">
+      <div class="room-sec">Exterior &amp; Compound</div>
+      <button data-room="exterior" class="room-btn active">Outside Main Gate</button>
+      <button data-room="aerial" class="room-btn">Aerial 360° Overview</button>
+      <button data-room="parking" class="room-btn">3-Car Parking &amp; Fountain</button>
+      <button data-room="watchman" class="room-btn">Watchman Room &amp; Bath</button>
+      <button data-room="tulsi" class="room-btn">Tulsi Vrindavan &amp; Pond</button>
+
+      <div class="room-sec">Ground Floor</div>
+      <button data-room="foyer" class="room-btn">Foyer &amp; Entrance</button>
+      <button data-room="living" class="room-btn">Living Room &amp; TV Unit</button>
+      <button data-room="kitchen" class="room-btn">U-Shaped Kitchen &amp; Island</button>
+      <button data-room="dining" class="room-btn">Dining &amp; Crockery</button>
+      <button data-room="store" class="room-btn">Store &amp; Utility Rooms</button>
+      <button data-room="pooja" class="room-btn">Pooja Room (Double-Height)</button>
+      <button data-room="deck_l" class="room-btn">Left Garden Deck</button>
+      <button data-room="deck_r" class="room-btn">Right Garden Deck</button>
+      <button data-room="gf_mbed" class="room-btn">GF Master Bedroom</button>
+      <button data-room="gf_mbath" class="room-btn">GF Master Bath &amp; Wardrobe</button>
+      <button data-room="gf_bed2" class="room-btn">GF Bedroom 2 (2 Desks)</button>
+      <button data-room="gf_bath2" class="room-btn">GF Bath 2 &amp; Wardrobe</button>
+      <button data-room="stairs" class="room-btn">Staircase → First Floor</button>
+
+      <div class="room-sec">First Floor</div>
+      <button data-room="ff_office" class="room-btn">Work Station / Office</button>
+      <button data-room="ff_living" class="room-btn">FF Living &amp; Pooja Void</button>
+      <button data-room="ff_party" class="room-btn">Covered Party Area &amp; TOI</button>
+      <button data-room="ff_terrace" class="room-btn">Open Terrace</button>
+      <button data-room="ff_balcony" class="room-btn">4′×4′ Garden Balconies</button>
+      <button data-room="ff_mbed" class="room-btn">FF Master Bedroom</button>
+      <button data-room="ff_bed2" class="room-btn">FF Bedroom 2</button>
+    </div>
+  </nav>
+
+  <!-- Center Walk-in Reticle + Toast -->
+  <div id="reticle"></div>
+  <div id="interaction-toast"></div>
+
+  <!-- Live Walk-In HUD Hint -->
+  <div id="walk-hud" class="walk-hud hidden">
+    <div class="walk-keys">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move &nbsp;·&nbsp;
+      <b>Drag Mouse</b> Look &nbsp;·&nbsp;
+      <kbd>F</kbd> Toggle Nearby Door &nbsp;·&nbsp;
+      <kbd>Esc</kbd> Orbit View
+    </div>
+    <div class="walk-floor-btns">
+      <button id="walk-go-gf" class="tiny-pill active">Ground Floor</button>
+      <button id="walk-go-ff" class="tiny-pill">First Floor</button>
+    </div>
+  </div>
+
+  <!-- Touch Joystick for Mobile/Tablet -->
+  <div id="touch-pad" class="touch-pad hidden">
+    <div id="touch-knob"></div>
+  </div>
+
+  <!-- Bottom Right Live DXF Mini-Map -->
+  <div id="minimap-wrap" class="minimap-wrap">
+    <div class="minimap-head">
+      <span id="minimap-floor-label">GF · PLAN.dxf</span>
+      <button id="minimap-toggle" title="Switch Map Floor">↕</button>
+    </div>
+    <canvas id="minimap-canvas" width="160" height="240"></canvas>
+  </div>
+
+  <!-- 3D Floating Room Labels Container -->
+  <div id="labels-layer"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
